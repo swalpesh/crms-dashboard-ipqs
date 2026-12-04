@@ -20,12 +20,12 @@ import PaidOutlinedIcon from "@mui/icons-material/PaidOutlined";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
-import ManageAccountsIcon from '@mui/icons-material/ManageAccounts'; 
+import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 
 // --- NEW ICONS FOR TECHNICAL TEAM & REIMBURSEMENT ---
-import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined"; 
-import EditCalendarOutlinedIcon from "@mui/icons-material/EditCalendarOutlined"; 
+import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
+import EditCalendarOutlinedIcon from "@mui/icons-material/EditCalendarOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import ReceiptIcon from '@mui/icons-material/Receipt';
 
@@ -59,11 +59,11 @@ function detectTeamSlug(dept, role) {
   if (exact[d]) return exact[d];
 
   // Specific Partners first to prevent getting caught in the generic "associate" block
-  if (d.includes("nagpur")) return "nagpur";           
-  if (d.includes("silverline")) return "silverline";   
-  if (d.includes("trafo")) return "trafo";             
-  if (d.includes("yk") || d.includes("y-k")) return "yk";             
-  if (d.includes("kolhapur")) return "kolhapur";                 
+  if (d.includes("nagpur")) return "nagpur";
+  if (d.includes("silverline")) return "silverline";
+  if (d.includes("trafo")) return "trafo";
+  if (d.includes("yk") || d.includes("y-k")) return "yk";
+  if (d.includes("kolhapur")) return "kolhapur";
 
   // Generic checks
   if (d.includes("reimbursement")) return "reimbursement"; // NEW GENERIC CHECK
@@ -71,24 +71,24 @@ function detectTeamSlug(dept, role) {
   if (d.includes("field")) return "field";
   if (d.includes("corporate")) return "corporate";
   if (d.includes("technical")) return "technical";
-  if (d.includes("solution")) return "solution"; 
+  if (d.includes("solution")) return "solution";
   if (d.includes("quotation")) return "quotation-team";
   if (d.includes("payment")) return "payments-team";
   if (d.includes("tele")) return "tele";
 
   // Specific Partners for Roles first
-  if (r.includes("nagpur")) return "nagpur";           
-  if (r.includes("silverline")) return "silverline";   
-  if (r.includes("trafo")) return "trafo";             
-  if (r.includes("yk") || r.includes("y-k")) return "yk";  
-  if (r.includes("kolhapur")) return "kolhapur";     
+  if (r.includes("nagpur")) return "nagpur";
+  if (r.includes("silverline")) return "silverline";
+  if (r.includes("trafo")) return "trafo";
+  if (r.includes("yk") || r.includes("y-k")) return "yk";
+  if (r.includes("kolhapur")) return "kolhapur";
 
   if (r.includes("reimbursement")) return "reimbursement"; // NEW ROLE CHECK
   if (r.includes("associate")) return "associate";
   if (r.includes("field")) return "field";
   if (r.includes("corporate")) return "corporate";
   if (r.includes("technical")) return "technical";
-  if (r.includes("solution")) return "solution"; 
+  if (r.includes("solution")) return "solution";
   if (r.includes("quotation")) return "quotation-team";
   if (r.includes("payment")) return "payments-team";
   if (r.includes("tele")) return "tele";
@@ -107,6 +107,31 @@ function readAuthUser() {
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
+
+// --- RESTRICTED IPQS HEAD (e.g. Nayan Ghodke) ---
+// Names are compared after norm(), so "Nayan Ghodke" -> "nayan-ghodke".
+// Add more names here if other ipqsHead users need the same limited menu.
+const RESTRICTED_IPQS_HEAD_NAMES = ["nayan-ghodke"];
+
+function readStorageValue(key) {
+  return (
+    window.localStorage.getItem(key) ||
+    window.sessionStorage.getItem(key) ||
+    ""
+  );
+}
+
+// auth_role: checked on the auth_user object first, then as its own storage key
+const getAuthRole = (u) =>
+  u?.auth_role || readStorageValue("auth_role") || u?.role_id || u?.role_name || "";
+
+// profile_name: checked on the auth_user object first, then as its own storage key
+const getProfileName = (u) =>
+  u?.profile_name || readStorageValue("profile_name") || u?.name || u?.full_name || "";
+
+const isRestrictedIpqsHead = (u) =>
+  norm(getAuthRole(u)) === "ipqshead" &&
+  RESTRICTED_IPQS_HEAD_NAMES.includes(norm(getProfileName(u)));
 
 const GROUP_LABEL_TYPO_SX = { fontSize: 13, fontWeight: 700, letterSpacing: '0.5px', whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
@@ -192,8 +217,8 @@ const Group = ({ title, icon, basePath, open, setOpen, selected, onNavigate, ite
     <Collapse in={open}>
       <Box sx={{ pl: 1, position: 'relative' }}>
         {/* Thread line visual */}
-        <Box sx={{ 
-            position: 'absolute', left: '29px', top: '4px', bottom: '15px', 
+        <Box sx={{
+            position: 'absolute', left: '29px', top: '4px', bottom: '15px',
             width: '2px', bgcolor: 'rgba(255,255,255,0.05)', zIndex: 0, borderRadius: '4px'
         }} />
         {items.map(({ path, icon: itemIcon, label }) => (
@@ -211,7 +236,8 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
 
   const user = readAuthUser() || {};
   const userSlug = detectTeamSlug(user?.department_id || user?.department_name, user?.role_id || user?.role_name);
-  const showAll = isIpqsHead(user);
+  const restrictedHeadView = isRestrictedIpqsHead(user); // NEW: Nayan Ghodke limited view
+  const showAll = isIpqsHead(user) || restrictedHeadView;
   const userIsHead = isHead(user) || showAll;
 
   // active checks
@@ -223,12 +249,12 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
   const solActive = /\/marketing\/solution\//.test(pathname);
   const qTeamActive = pathname.startsWith("/marketing/quotation-team/");
   const payTeamActive = pathname.startsWith("/marketing/payments-team/");
-  const nagpurActive = /\/marketing\/nagpur\//.test(pathname);       
+  const nagpurActive = /\/marketing\/nagpur\//.test(pathname);
   const silverlineActive = /\/marketing\/silverline\//.test(pathname);
-  const trafoActive = /\/marketing\/trafo\//.test(pathname);         
-  const ykActive = /\/marketing\/yk\//.test(pathname);               
+  const trafoActive = /\/marketing\/trafo\//.test(pathname);
+  const ykActive = /\/marketing\/yk\//.test(pathname);
   const kolhapurActive = /\/marketing\/kolhapur\//.test(pathname);
-  const reimbActive = /\/marketing\/reimbursement\//.test(pathname); // NEW REIMBURSEMENT CHECK             
+  const reimbActive = /\/marketing\/reimbursement\//.test(pathname); // NEW REIMBURSEMENT CHECK
 
   // open state (Strictly defaults to active route only, ignoring localStorage)
   const [openTele, setOpenTele] = useState(teleActive);
@@ -239,11 +265,11 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
   const [openSol, setOpenSol] = useState(solActive);
   const [openQTeam, setOpenQTeam] = useState(qTeamActive);
   const [openPayTeam, setOpenPayTeam] = useState(payTeamActive);
-  const [openNagpur, setOpenNagpur] = useState(nagpurActive);         
-  const [openSilverline, setOpenSilverline] = useState(silverlineActive); 
-  const [openTrafo, setOpenTrafo] = useState(trafoActive);           
-  const [openYk, setOpenYk] = useState(ykActive);                    
-  const [openKolhapur, setOpenKolhapur] = useState(kolhapurActive); 
+  const [openNagpur, setOpenNagpur] = useState(nagpurActive);
+  const [openSilverline, setOpenSilverline] = useState(silverlineActive);
+  const [openTrafo, setOpenTrafo] = useState(trafoActive);
+  const [openYk, setOpenYk] = useState(ykActive);
+  const [openKolhapur, setOpenKolhapur] = useState(kolhapurActive);
   const [openReimb, setOpenReimb] = useState(reimbActive); // NEW STATE
 
   // Sync open state when navigation happens
@@ -256,11 +282,11 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
     setOpenSol((prev) => prev || solActive);
     setOpenQTeam((prev) => prev || qTeamActive);
     setOpenPayTeam((prev) => prev || payTeamActive);
-    setOpenNagpur((prev) => prev || nagpurActive);             
-    setOpenSilverline((prev) => prev || silverlineActive);     
-    setOpenTrafo((prev) => prev || trafoActive);               
-    setOpenYk((prev) => prev || ykActive);                     
-    setOpenKolhapur((prev) => prev || kolhapurActive);         
+    setOpenNagpur((prev) => prev || nagpurActive);
+    setOpenSilverline((prev) => prev || silverlineActive);
+    setOpenTrafo((prev) => prev || trafoActive);
+    setOpenYk((prev) => prev || ykActive);
+    setOpenKolhapur((prev) => prev || kolhapurActive);
     setOpenReimb((prev) => prev || reimbActive); // NEW SYNC
   }, [teleActive, fieldActive, assocActive, corpActive, techActive, solActive, qTeamActive, payTeamActive, nagpurActive, silverlineActive, trafoActive, ykActive, kolhapurActive, reimbActive]);
 
@@ -285,7 +311,7 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
     items.push({ path: "/reimbursement", icon: <ReceiptLongOutlinedIcon />, label: "Reimbursement" });
     return items;
   };
-  
+
   const stdItemsForUser = mkTeamItems(userIsHead, userSlug);
 
   // --- CUSTOM REIMBURSEMENT ITEMS ---
@@ -339,7 +365,7 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
   const partnerTeamItems = (isHeadView) => {
     const items = [
       { path: "/dashboard", icon: <SpaceDashboardOutlinedIcon />, label: "Dashboard" },
-      { path: "/leadinfo", icon: <DescriptionOutlinedIcon />, label: "My Leads" }, 
+      { path: "/leadinfo", icon: <DescriptionOutlinedIcon />, label: "My Leads" },
       { path: "/my-activity", icon: <DescriptionOutlinedIcon />, label: "My Activity" },
       { path: "/pending-followup", icon: <AssignmentTurnedInOutlinedIcon />, label: "Pending Followup's" },
     ];
@@ -347,9 +373,9 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
       items.push({ path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" });
       items.push({ path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" });
     }
-    
+
     items.push({ path: "/reimbursement", icon: <ReceiptLongOutlinedIcon />, label: "Reimbursement" });
-    
+
     return items;
   };
 
@@ -368,22 +394,28 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
       { path: "/purchase-orders", icon: <ReceiptLongOutlinedIcon />, label: "Purchase Order" },
       { path: "/saved-quotations", icon: <RequestQuoteOutlinedIcon />, label: "Saved Quotations" },
     ];
-    
+
     // Add Quote Followup's specifically for Quotation Team Head
     if (isHeadView) {
       items.push({ path: "/quote-followups", icon: <LightbulbOutlinedIcon />, label: "Quote Followup's" });
     }
-    
+
     items.push({ path: "/reimbursement", icon: <ReceiptLongOutlinedIcon />, label: "Reimbursement" });
-    
+
     return items;
   };
 
+  // --- RESTRICTED IPQS HEAD QUOTATION ITEMS (Nayan Ghodke) ---
+  // Same as the quotation head view, minus Reimbursement (not part of his allowed menu).
+  const restrictedQuotationItems = quotationTeamItems(true).filter(
+    (item) => item.path !== "/reimbursement"
+  );
+
   return (
-    <Box 
-      sx={{ 
-        height: "100%", 
-        display: "flex", 
+    <Box
+      sx={{
+        height: "100%",
+        display: "flex",
         flexDirection: "column",
         background: "linear-gradient(to bottom right, #131129, #1a1625)",
         borderRight: `1px solid ${borderLight}`,
@@ -405,13 +437,13 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
         <Box component={NavLink} to="/marketing" onClick={onNavigate}
              sx={{ display: "inline-flex", alignItems: "center", textDecoration: "none", zIndex: 1 }}>
           <Box component="img" src={logoUrl} alt="Company logo" loading="lazy"
-               sx={{ 
-                 height: { xs: 40, sm: 46, md: 50 }, 
-                 width: "auto", 
-                 maxWidth: "100%", 
-                 display: "block", 
-                 objectFit: "contain", 
-                 filter: "brightness(0) invert(1) drop-shadow(0 0 10px rgba(59, 130, 246, 0.5))" 
+               sx={{
+                 height: { xs: 40, sm: 46, md: 50 },
+                 width: "auto",
+                 maxWidth: "100%",
+                 display: "block",
+                 objectFit: "contain",
+                 filter: "brightness(0) invert(1) drop-shadow(0 0 10px rgba(59, 130, 246, 0.5))"
                }} />
         </Box>
       </Box>
@@ -423,189 +455,204 @@ export default function MarketingSideNav({ onNavigate = () => {} }) {
       </Box>
 
       <List sx={{ px: 1 }}>
-        {userSlug === "payments-team" && (
-          <Group title="Payments Team" icon={<PaidOutlinedIcon />} basePath="/marketing/payments-team"
-                 open={openPayTeam} setOpen={setOpenPayTeam} selected={pathname.startsWith("/marketing/payments-team/")}
-                 onNavigate={onNavigate} items={[
-                   { path: "/q-payments", icon: <PaidOutlinedIcon />, label: "All Payments" },
-                   { path: "/q-invoices", icon: <ReceiptLongOutlinedIcon />, label: "Invoices" },
-                   { path: "/reimbursement", icon: <ReceiptLongOutlinedIcon />, label: "Reimbursement" },
-                 ]} />
-        )}
-
-        {/* Individual Quotation Team Rendering */}
-        {userSlug === "quotation-team" && (
-          <Group title="Quotation Team" icon={<DescriptionOutlinedIcon />} basePath="/marketing/quotation-team"
-                 open={openQTeam} setOpen={setOpenQTeam} selected={pathname.startsWith("/marketing/quotation-team/")}
-                 onNavigate={onNavigate} items={quotationTeamItems(userIsHead)} />
-        )}
-
-        {isIpqsHead(user) ? (
+        {restrictedHeadView ? (
           <>
-            {/* IPQS Head Specific Direct Links */}
+            {/* --- RESTRICTED IPQS HEAD VIEW (Nayan Ghodke) --- */}
             <NavItem to="/marketing/masterleads" icon={<AssignmentTurnedInOutlinedIcon />} label="Master Leads" onNavigate={onNavigate} />
             <NavItem to="/marketing/lead-management" icon={<ManageAccountsIcon />} label="Lead Management" onNavigate={onNavigate} />
             <NavItem to="/marketing/quote-followups" icon={<LightbulbOutlinedIcon />} label="Quote Followup's" onNavigate={onNavigate} />
 
-            {/* --- REIMBURSEMENT HEAD VIEW --- */}
-            <Group title="Reimbursement Dept" icon={<AccountBalanceWalletOutlinedIcon />} basePath="/marketing/reimbursement"
-                  open={openReimb} setOpen={setOpenReimb} selected={/\/marketing\/reimbursement\//.test(pathname)}
-                  onNavigate={onNavigate} items={reimbursementItems} />
-
-            <Group title="Field Marketing" icon={<MapOutlinedIcon />} basePath="/marketing/field"
-                  open={openField} setOpen={setOpenField} selected={/\/marketing\/field\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
-                    { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" } 
-                  ]} />
-
-            <Group title="Associate Marketing" icon={<GroupsOutlinedIcon />} basePath="/marketing/associate"
-                  open={openAssoc} setOpen={setOpenAssoc} selected={/\/marketing\/associate\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
-                    { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" } 
-                  ]} />
-
-            <Group title="Corporate Marketing" icon={<CorporateFareOutlinedIcon />} basePath="/marketing/corporate"
-                  open={openCorp} setOpen={setOpenCorp} selected={/\/marketing\/corporate\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
-                    { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" } 
-                  ]} />
-            
-            <Group title="Technical Team" icon={<BuildOutlinedIcon />} basePath="/marketing/technical"
-                  open={openTech} setOpen={setOpenTech} selected={/\/marketing\/technical\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/visit-planner", icon: <EditCalendarOutlinedIcon />, label: "Visit Planner" },
-                    { path: "/team-manager", icon: <GroupsOutlinedIcon />, label: "Team Manager" } 
-                  ]} />
-
-            {/* --- ADDED: SOLUTION & QUOTATION FOR ADMIN VIEW --- */}
-            <Group title="Solution Department" icon={<LightbulbOutlinedIcon />} basePath="/marketing/solution"
-                  open={openSol} setOpen={setOpenSol} selected={/\/marketing\/solution\//.test(pathname)}
-                  onNavigate={onNavigate} items={solutionTeamItems} />
-
             <Group title="Quotation Team" icon={<DescriptionOutlinedIcon />} basePath="/marketing/quotation-team"
-                  open={openQTeam} setOpen={setOpenQTeam} selected={pathname.startsWith("/marketing/quotation-team/")}
-                  onNavigate={onNavigate} items={quotationTeamItems(userIsHead)} />
-                  
-            {/* --- HIDDEN AS REQUESTED --- 
-            <Group title="Nagpur Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/nagpur"
-                  open={openNagpur} setOpen={setOpenNagpur} selected={/\/marketing\/nagpur\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
-                    { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" } 
-                  ]} />
-
-            <Group title="Silverline Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/silverline"
-                  open={openSilverline} setOpen={setOpenSilverline} selected={/\/marketing\/silverline\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
-                    { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" } 
-                  ]} />
-            */}
-
-            <Group title="Trafo Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/trafo"
-                  open={openTrafo} setOpen={setOpenTrafo} selected={/\/marketing\/trafo\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
-                    { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" } 
-                  ]} />
-
-            {/* --- HIDDEN AS REQUESTED --- 
-            <Group title="YK Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/yk"
-                  open={openYk} setOpen={setOpenYk} selected={/\/marketing\/yk\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
-                    { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" } 
-                  ]} />
-            */}
-
-            <Group title="Kolhapur Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/kolhapur"
-                  open={openKolhapur} setOpen={setOpenKolhapur} selected={/\/marketing\/kolhapur\//.test(pathname)}
-                  onNavigate={onNavigate} items={[ 
-                    { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
-                    { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" } 
-                  ]} />
+                   open={openQTeam} setOpen={setOpenQTeam} selected={pathname.startsWith("/marketing/quotation-team/")}
+                   onNavigate={onNavigate} items={restrictedQuotationItems} />
           </>
         ) : (
           <>
-            {/* --- REIMBURSEMENT USER VIEW --- */}
-            {userSlug === "reimbursement" && (
-              <Group title="Reimbursement Dept" icon={<AccountBalanceWalletOutlinedIcon />} basePath="/marketing/reimbursement"
-                     open={openReimb} setOpen={setOpenReimb} selected={/\/marketing\/reimbursement\//.test(pathname)}
-                     onNavigate={onNavigate} items={reimbursementItems} />
+            {userSlug === "payments-team" && (
+              <Group title="Payments Team" icon={<PaidOutlinedIcon />} basePath="/marketing/payments-team"
+                     open={openPayTeam} setOpen={setOpenPayTeam} selected={pathname.startsWith("/marketing/payments-team/")}
+                     onNavigate={onNavigate} items={[
+                       { path: "/q-payments", icon: <PaidOutlinedIcon />, label: "All Payments" },
+                       { path: "/q-invoices", icon: <ReceiptLongOutlinedIcon />, label: "Invoices" },
+                       { path: "/reimbursement", icon: <ReceiptLongOutlinedIcon />, label: "Reimbursement" },
+                     ]} />
             )}
 
-            {userSlug === "tele" && (
-              <Group title="Tele Marketing" icon={<SupportAgentOutlinedIcon />} basePath="/marketing/tele"
-                     open={openTele} setOpen={setOpenTele} selected={/\/marketing\/tele\//.test(pathname)}
-                     onNavigate={onNavigate} items={stdItemsForUser} />
+            {/* Individual Quotation Team Rendering */}
+            {userSlug === "quotation-team" && (
+              <Group title="Quotation Team" icon={<DescriptionOutlinedIcon />} basePath="/marketing/quotation-team"
+                     open={openQTeam} setOpen={setOpenQTeam} selected={pathname.startsWith("/marketing/quotation-team/")}
+                     onNavigate={onNavigate} items={quotationTeamItems(userIsHead)} />
             )}
 
-            {userSlug === "field" && (
-              <Group title="Field Marketing" icon={<MapOutlinedIcon />} basePath="/marketing/field"
-                     open={openField} setOpen={setOpenField} selected={/\/marketing\/field\//.test(pathname)}
-                     onNavigate={onNavigate} items={fieldTeamItems(userIsHead, user)} />
-            )}
+            {isIpqsHead(user) ? (
+              <>
+                {/* IPQS Head Specific Direct Links */}
+                <NavItem to="/marketing/masterleads" icon={<AssignmentTurnedInOutlinedIcon />} label="Master Leads" onNavigate={onNavigate} />
+                <NavItem to="/marketing/lead-management" icon={<ManageAccountsIcon />} label="Lead Management" onNavigate={onNavigate} />
+                <NavItem to="/marketing/quote-followups" icon={<LightbulbOutlinedIcon />} label="Quote Followup's" onNavigate={onNavigate} />
 
-            {userSlug === "associate" && (
-              <Group title="Associate Marketing" icon={<GroupsOutlinedIcon />} basePath="/marketing/associate"
-                     open={openAssoc} setOpen={setOpenAssoc} selected={/\/marketing\/associate\//.test(pathname)}
-                     onNavigate={onNavigate} items={fieldTeamItems(userIsHead, user)} />
-            )}
-            
-            {userSlug === "corporate" && (
-              <Group title="Corporate Marketing" icon={<CorporateFareOutlinedIcon />} basePath="/marketing/corporate"
-                     open={openCorp} setOpen={setOpenCorp} selected={/\/marketing\/corporate\//.test(pathname)}
-                     onNavigate={onNavigate} items={fieldTeamItems(userIsHead, user)} />
-            )}
-            
-            {userSlug === "technical" && (
-              <Group title="Technical Team" icon={<BuildOutlinedIcon />} basePath="/marketing/technical"
-                     open={openTech} setOpen={setOpenTech} selected={/\/marketing\/technical\//.test(pathname)}
-                     onNavigate={onNavigate} items={techTeamItems(userIsHead)} />
-            )}
+                {/* --- REIMBURSEMENT HEAD VIEW --- */}
+                <Group title="Reimbursement Dept" icon={<AccountBalanceWalletOutlinedIcon />} basePath="/marketing/reimbursement"
+                      open={openReimb} setOpen={setOpenReimb} selected={/\/marketing\/reimbursement\//.test(pathname)}
+                      onNavigate={onNavigate} items={reimbursementItems} />
 
-            {userSlug === "solution" && (
-              <Group title="Solution Department" icon={<LightbulbOutlinedIcon />} basePath="/marketing/solution"
-                     open={openSol} setOpen={setOpenSol} selected={/\/marketing\/solution\//.test(pathname)}
-                     onNavigate={onNavigate} items={solutionTeamItems} />
-            )}
+                <Group title="Field Marketing" icon={<MapOutlinedIcon />} basePath="/marketing/field"
+                      open={openField} setOpen={setOpenField} selected={/\/marketing\/field\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
+                        { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" }
+                      ]} />
 
-            {/* --- PARTNER TEAMS --- */}
-            {/* --- HIDDEN AS REQUESTED --- 
-            {userSlug === "nagpur" && (
-              <Group title="Nagpur Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/nagpur"
-                     open={openNagpur} setOpen={setOpenNagpur} selected={/\/marketing\/nagpur\//.test(pathname)}
-                     onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
-            )}
+                <Group title="Associate Marketing" icon={<GroupsOutlinedIcon />} basePath="/marketing/associate"
+                      open={openAssoc} setOpen={setOpenAssoc} selected={/\/marketing\/associate\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
+                        { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" }
+                      ]} />
 
-            {userSlug === "silverline" && (
-              <Group title="Silverline Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/silverline"
-                     open={openSilverline} setOpen={setOpenSilverline} selected={/\/marketing\/silverline\//.test(pathname)}
-                     onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
-            )}
-            */}
+                <Group title="Corporate Marketing" icon={<CorporateFareOutlinedIcon />} basePath="/marketing/corporate"
+                      open={openCorp} setOpen={setOpenCorp} selected={/\/marketing\/corporate\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
+                        { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" }
+                      ]} />
 
-            {userSlug === "trafo" && (
-              <Group title="Trafo Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/trafo"
-                     open={openTrafo} setOpen={setOpenTrafo} selected={/\/marketing\/trafo\//.test(pathname)}
-                     onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
-            )}
+                <Group title="Technical Team" icon={<BuildOutlinedIcon />} basePath="/marketing/technical"
+                      open={openTech} setOpen={setOpenTech} selected={/\/marketing\/technical\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/visit-planner", icon: <EditCalendarOutlinedIcon />, label: "Visit Planner" },
+                        { path: "/team-manager", icon: <GroupsOutlinedIcon />, label: "Team Manager" }
+                      ]} />
 
-            {/* --- HIDDEN AS REQUESTED --- 
-            {userSlug === "yk" && (
-              <Group title="YK Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/yk"
-                     open={openYk} setOpen={setOpenYk} selected={/\/marketing\/yk\//.test(pathname)}
-                     onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
-            )}
-            */}
+                {/* --- ADDED: SOLUTION & QUOTATION FOR ADMIN VIEW --- */}
+                <Group title="Solution Department" icon={<LightbulbOutlinedIcon />} basePath="/marketing/solution"
+                      open={openSol} setOpen={setOpenSol} selected={/\/marketing\/solution\//.test(pathname)}
+                      onNavigate={onNavigate} items={solutionTeamItems} />
 
-            {userSlug === "kolhapur" && (
-              <Group title="Kolhapur Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/kolhapur"
-                     open={openKolhapur} setOpen={setOpenKolhapur} selected={/\/marketing\/kolhapur\//.test(pathname)}
-                     onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
+                <Group title="Quotation Team" icon={<DescriptionOutlinedIcon />} basePath="/marketing/quotation-team"
+                      open={openQTeam} setOpen={setOpenQTeam} selected={pathname.startsWith("/marketing/quotation-team/")}
+                      onNavigate={onNavigate} items={quotationTeamItems(userIsHead)} />
+
+                {/* --- HIDDEN AS REQUESTED ---
+                <Group title="Nagpur Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/nagpur"
+                      open={openNagpur} setOpen={setOpenNagpur} selected={/\/marketing\/nagpur\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
+                        { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" }
+                      ]} />
+
+                <Group title="Silverline Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/silverline"
+                      open={openSilverline} setOpen={setOpenSilverline} selected={/\/marketing\/silverline\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
+                        { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" }
+                      ]} />
+                */}
+
+                <Group title="Trafo Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/trafo"
+                      open={openTrafo} setOpen={setOpenTrafo} selected={/\/marketing\/trafo\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
+                        { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" }
+                      ]} />
+
+                {/* --- HIDDEN AS REQUESTED ---
+                <Group title="YK Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/yk"
+                      open={openYk} setOpen={setOpenYk} selected={/\/marketing\/yk\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
+                        { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" }
+                      ]} />
+                */}
+
+                <Group title="Kolhapur Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/kolhapur"
+                      open={openKolhapur} setOpen={setOpenKolhapur} selected={/\/marketing\/kolhapur\//.test(pathname)}
+                      onNavigate={onNavigate} items={[
+                        { path: "/lead-manager", icon: <ManageAccountsIcon />, label: "Lead Manager" },
+                        { path: "/my-team", icon: <GroupOutlinedIcon />, label: "My Team" }
+                      ]} />
+              </>
+            ) : (
+              <>
+                {/* --- REIMBURSEMENT USER VIEW --- */}
+                {userSlug === "reimbursement" && (
+                  <Group title="Reimbursement Dept" icon={<AccountBalanceWalletOutlinedIcon />} basePath="/marketing/reimbursement"
+                         open={openReimb} setOpen={setOpenReimb} selected={/\/marketing\/reimbursement\//.test(pathname)}
+                         onNavigate={onNavigate} items={reimbursementItems} />
+                )}
+
+                {userSlug === "tele" && (
+                  <Group title="Tele Marketing" icon={<SupportAgentOutlinedIcon />} basePath="/marketing/tele"
+                         open={openTele} setOpen={setOpenTele} selected={/\/marketing\/tele\//.test(pathname)}
+                         onNavigate={onNavigate} items={stdItemsForUser} />
+                )}
+
+                {userSlug === "field" && (
+                  <Group title="Field Marketing" icon={<MapOutlinedIcon />} basePath="/marketing/field"
+                         open={openField} setOpen={setOpenField} selected={/\/marketing\/field\//.test(pathname)}
+                         onNavigate={onNavigate} items={fieldTeamItems(userIsHead, user)} />
+                )}
+
+                {userSlug === "associate" && (
+                  <Group title="Associate Marketing" icon={<GroupsOutlinedIcon />} basePath="/marketing/associate"
+                         open={openAssoc} setOpen={setOpenAssoc} selected={/\/marketing\/associate\//.test(pathname)}
+                         onNavigate={onNavigate} items={fieldTeamItems(userIsHead, user)} />
+                )}
+
+                {userSlug === "corporate" && (
+                  <Group title="Corporate Marketing" icon={<CorporateFareOutlinedIcon />} basePath="/marketing/corporate"
+                         open={openCorp} setOpen={setOpenCorp} selected={/\/marketing\/corporate\//.test(pathname)}
+                         onNavigate={onNavigate} items={fieldTeamItems(userIsHead, user)} />
+                )}
+
+                {userSlug === "technical" && (
+                  <Group title="Technical Team" icon={<BuildOutlinedIcon />} basePath="/marketing/technical"
+                         open={openTech} setOpen={setOpenTech} selected={/\/marketing\/technical\//.test(pathname)}
+                         onNavigate={onNavigate} items={techTeamItems(userIsHead)} />
+                )}
+
+                {userSlug === "solution" && (
+                  <Group title="Solution Department" icon={<LightbulbOutlinedIcon />} basePath="/marketing/solution"
+                         open={openSol} setOpen={setOpenSol} selected={/\/marketing\/solution\//.test(pathname)}
+                         onNavigate={onNavigate} items={solutionTeamItems} />
+                )}
+
+                {/* --- PARTNER TEAMS --- */}
+                {/* --- HIDDEN AS REQUESTED ---
+                {userSlug === "nagpur" && (
+                  <Group title="Nagpur Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/nagpur"
+                         open={openNagpur} setOpen={setOpenNagpur} selected={/\/marketing\/nagpur\//.test(pathname)}
+                         onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
+                )}
+
+                {userSlug === "silverline" && (
+                  <Group title="Silverline Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/silverline"
+                         open={openSilverline} setOpen={setOpenSilverline} selected={/\/marketing\/silverline\//.test(pathname)}
+                         onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
+                )}
+                */}
+
+                {userSlug === "trafo" && (
+                  <Group title="Trafo Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/trafo"
+                         open={openTrafo} setOpen={setOpenTrafo} selected={/\/marketing\/trafo\//.test(pathname)}
+                         onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
+                )}
+
+                {/* --- HIDDEN AS REQUESTED ---
+                {userSlug === "yk" && (
+                  <Group title="YK Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/yk"
+                         open={openYk} setOpen={setOpenYk} selected={/\/marketing\/yk\//.test(pathname)}
+                         onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
+                )}
+                */}
+
+                {userSlug === "kolhapur" && (
+                  <Group title="Kolhapur Associates" icon={<GroupsOutlinedIcon />} basePath="/marketing/kolhapur"
+                         open={openKolhapur} setOpen={setOpenKolhapur} selected={/\/marketing\/kolhapur\//.test(pathname)}
+                         onNavigate={onNavigate} items={partnerTeamItems(userIsHead)} />
+                )}
+              </>
             )}
           </>
         )}
