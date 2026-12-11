@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useRef, useLayoutEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box, Typography, Button, Chip, CircularProgress, Avatar, InputBase, Snackbar, Alert,
@@ -72,6 +72,15 @@ const glassPanel = {
   borderRadius: '16px'
 };
 
+// --- SCROLL RESTORE (remembers position when opening a lead and coming back) ---
+const RETURN_KEY = "masterLeads:returnState";
+const readReturnState = () => {
+  try {
+    const raw = sessionStorage.getItem(RETURN_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+};
+
 // PERFECT ALIGNMENT GRID
 const tableGridCols = { xs: '1fr', md: '50px 110px 80px 2fr 2fr 100px 100px 2.5fr' };
 
@@ -82,14 +91,21 @@ export default function MasterLeads() {
   const navigate = useNavigate();
   const authUser = getAuthUser();
 
+  // Saved position/filters from the last time a lead was opened (read once on mount)
+  const [returnState] = useState(readReturnState);
+  const listRef = useRef(null);       // the scrollable table container
+  const restoredRef = useRef(false);  // make sure we restore only once
+  const [highlightId, setHighlightId] = useState(null);
+
   // Data buckets
   const [newLeads, setNewLeads] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // Search & Filters
-  const [search, setSearch] = useState("");
-  const [deptFilter, setDeptFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All"); // STATUS FILTER
+  // Filters are restored too, so the list looks exactly the same when you come back
+  const [search, setSearch] = useState(returnState?.search ?? "");
+  const [deptFilter, setDeptFilter] = useState(returnState?.deptFilter ?? "All");
+  const [statusFilter, setStatusFilter] = useState(returnState?.statusFilter ?? "All"); // STATUS FILTER
 
   // Selection & Bulk Delete State
   const [selectedLeadIds, setSelectedLeadIds] = useState([]);
@@ -180,6 +196,38 @@ export default function MasterLeads() {
   }
 
   useEffect(() => { fetchAllLeads(); }, []);
+
+  // --- Restore scroll position after leads load (when coming back from a lead) ---
+  useLayoutEffect(() => {
+    if (restoredRef.current || !returnState || loading || newLeads.length === 0) return;
+    restoredRef.current = true;
+    sessionStorage.removeItem(RETURN_KEY);
+
+    const container = listRef.current;
+    if (!container) return;
+
+    window.scrollTo(0, returnState.windowY || 0);
+
+    const leadId = String(returnState.leadId ?? "");
+    const row = Array.from(container.querySelectorAll("[data-lead-id]"))
+      .find(el => el.getAttribute("data-lead-id") === leadId);
+
+    if (row) {
+      // Put the lead back at the exact same spot on screen, even if new leads were added above it
+      const currentOffset = row.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      container.scrollTop += currentOffset - (returnState.rowOffset ?? 0);
+      setHighlightId(returnState.leadId);
+    } else {
+      container.scrollTop = returnState.scrollTop || 0;
+    }
+  }, [loading, newLeads, returnState]);
+
+  // Remove the highlight after a moment
+  useEffect(() => {
+    if (!highlightId) return;
+    const t = setTimeout(() => setHighlightId(null), 2500);
+    return () => clearTimeout(t);
+  }, [highlightId]);
 
   // --- Initialize External Countries (Only for Modal) ---
   useEffect(() => {
@@ -292,7 +340,27 @@ export default function MasterLeads() {
   };
 
   // --- Actions ---
-  const goDetail = (lead) => navigate(`/marketing/customer-info/${encodeURIComponent(lead?.id || lead?.leadNo)}`);
+  const goDetail = (lead, e) => {
+    // Save where we are so the list can come back to this lead
+    try {
+      const container = listRef.current;
+      const row = e?.currentTarget?.closest?.("[data-lead-id]");
+      const rowOffset = row && container
+        ? row.getBoundingClientRect().top - container.getBoundingClientRect().top
+        : 0;
+      sessionStorage.setItem(RETURN_KEY, JSON.stringify({
+        leadId: lead?.id,
+        scrollTop: container?.scrollTop || 0,
+        rowOffset,
+        windowY: window.scrollY || 0,
+        search,
+        deptFilter,
+        statusFilter,
+      }));
+    } catch (err) { /* ignore storage errors */ }
+
+    navigate(`/marketing/customer-info/${encodeURIComponent(lead?.id || lead?.leadNo)}`);
+  };
 
   const openAssign = (lead) => {
     setAssignLead(lead);
@@ -734,7 +802,7 @@ export default function MasterLeads() {
         </Box>
 
         {/* TABLE ROW */}
-        <Box sx={{ ...glassPanel, p: 0, maxHeight: '65vh', overflowY: 'auto', '&::-webkit-scrollbar': { width: '8px' }, '&::-webkit-scrollbar-thumb': { background: 'rgba(255,255,255,0.1)', borderRadius: '10px' } }}>
+        <Box ref={listRef} sx={{ ...glassPanel, p: 0, maxHeight: '65vh', overflowY: 'auto', '&::-webkit-scrollbar': { width: '8px' }, '&::-webkit-scrollbar-thumb': { background: 'rgba(255,255,255,0.1)', borderRadius: '10px' } }}>
 
             {/* TABLE HEADER */}
             {!isMobile && (
@@ -773,19 +841,21 @@ export default function MasterLeads() {
                 filtered.map(lead => {
                     const priorityStyle = getPriorityColor(lead.priority);
                     const isChecked = selectedLeadIds.includes(lead.id);
+                    const isHighlighted = highlightId === lead.id;
                     const isWon = lead.stage === "Won" || lead.stage === "Lost";
                     const isFollowUp = lead.leadStatus?.toLowerCase() === "follow-up";
                     const isPoConfirmed = lead.poConfirmed === true; // NEW
                     const disableAssign = isWon || isFollowUp || isPoConfirmed; // UPDATED
 
                     return (
-                        <Box key={lead.id} sx={{
+                        <Box key={lead.id} data-lead-id={lead.id} sx={{
                             display: 'grid',
                             gridTemplateColumns: tableGridCols,
                             alignItems: 'center', gap: { xs: 2, md: 2 }, p: { xs: 2, md: '8px 16px' }, mb: 1, mx: { md: 2 },
                             bgcolor: isChecked ? 'rgba(59, 130, 246, 0.1)' : 'rgba(255,255,255,0.02)',
                             borderRadius: 3, transition: 'all 0.2s ease',
-                            border: isChecked ? `1px solid ${themeColors.blue}` : '1px solid transparent',
+                            border: isChecked || isHighlighted ? `1px solid ${themeColors.blue}` : '1px solid transparent',
+                            boxShadow: isHighlighted ? '0 0 0 2px rgba(59,130,246,0.35)' : 'none',
                             position: 'relative',
                             overflow: 'hidden',
                             '&:hover': { bgcolor: isChecked ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255,255,255,0.08)', borderColor: isChecked ? themeColors.blue : 'rgba(255,255,255,0.2)' }
@@ -894,7 +964,7 @@ export default function MasterLeads() {
                             </Box>
 
                             <Box>
-                                <Button size="small" onClick={() => goDetail(lead)} sx={{ color: themeColors.blue, fontWeight: 700, p: 0, minWidth: 0, justifyContent: 'flex-start' }}>
+                                <Button size="small" onClick={(e) => goDetail(lead, e)} sx={{ color: themeColors.blue, fontWeight: 700, p: 0, minWidth: 0, justifyContent: 'flex-start' }}>
                                     {lead.leadNo}
                                 </Button>
                             </Box>

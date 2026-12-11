@@ -273,7 +273,7 @@ const NoteCard = ({ author, role, time, title, text, files, authorIcon }) => (
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5, borderBottom: '1px solid rgba(255,255,255,0.05)', pb: 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         {authorIcon}
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, color: themeColors.accent }}>{author}</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#ffffff' }}>{author}</Typography>
         <Chip label={role} size="small" sx={{ bgcolor: 'rgba(255,255,255,0.1)', color: themeColors.textSecondary, height: 20, fontSize: '0.65rem' }} />
       </Box>
       <Typography variant="caption" sx={{ color: themeColors.textSecondary }}>{time}</Typography>
