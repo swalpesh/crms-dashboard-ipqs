@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box, Typography, Button, Chip, Avatar, CircularProgress, 
@@ -19,6 +19,29 @@ import {
 // --- API HELPERS ---
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000";
 const getToken = () => localStorage.getItem("auth_token") || sessionStorage.getItem("auth_token");
+
+// --- SCROLL RESTORE (remembers position when opening a lead and coming back) ---
+const RETURN_KEY = "followUps:returnState";
+const readReturnState = () => {
+  try {
+    const raw = sessionStorage.getItem(RETURN_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+};
+
+// This page has no inner scroll box, so find whatever is actually scrolling
+// (the window, or the app layout's main content area)
+const getScrollParent = (el) => {
+  let node = el?.parentElement;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const { overflowY } = window.getComputedStyle(node);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return document.scrollingElement || document.documentElement;
+};
 
 // --- STYLES CONSTANTS ---
 const pageStyle = {
@@ -96,11 +119,18 @@ export default function FollowUps() {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const navigate = useNavigate();
 
+  // Saved position/filters from the last time a lead was opened (read once on mount)
+  const [returnState] = useState(readReturnState);
+  const listRef = useRef(null);       // wrapper around the list of cards
+  const restoredRef = useRef(false);  // make sure we restore only once
+  const [highlightId, setHighlightId] = useState(null);
+
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [deptFilter, setDeptFilter] = useState("All Departments");
-  const [showTodayOnly, setShowTodayOnly] = useState(false);
+  // Filters are restored too, so the list looks exactly the same when you come back
+  const [searchQuery, setSearchQuery] = useState(returnState?.searchQuery ?? "");
+  const [deptFilter, setDeptFilter] = useState(returnState?.deptFilter ?? "All Departments");
+  const [showTodayOnly, setShowTodayOnly] = useState(returnState?.showTodayOnly ?? false);
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
 
   // History Modal States
@@ -151,7 +181,51 @@ export default function FollowUps() {
     fetchFollowUps();
   }, []);
 
+  // --- Restore scroll position after leads load (when coming back from a lead) ---
+  useLayoutEffect(() => {
+    if (restoredRef.current || !returnState || loading || leads.length === 0) return;
+    restoredRef.current = true;
+    sessionStorage.removeItem(RETURN_KEY);
+
+    const list = listRef.current;
+    if (!list) return;
+
+    const leadId = String(returnState.leadId ?? "");
+    const row = Array.from(list.querySelectorAll("[data-lead-id]"))
+      .find(el => el.getAttribute("data-lead-id") === leadId);
+    if (!row) return;
+
+    // Put the lead back at the exact same spot on screen, even if the list changed above it
+    const scroller = getScrollParent(row);
+    const delta = row.getBoundingClientRect().top - (returnState.rowTop ?? 0);
+    scroller.scrollTop += delta;
+    setHighlightId(returnState.leadId);
+  }, [loading, leads, returnState]);
+
+  // Remove the highlight after a moment
+  useEffect(() => {
+    if (!highlightId) return;
+    const t = setTimeout(() => setHighlightId(null), 2500);
+    return () => clearTimeout(t);
+  }, [highlightId]);
+
   // --- HANDLERS ---
+  const goDetail = (lead, e) => {
+    // Save where we are so the list can come back to this lead
+    try {
+      const row = e?.currentTarget?.closest?.("[data-lead-id]");
+      sessionStorage.setItem(RETURN_KEY, JSON.stringify({
+        leadId: lead.lead_id,
+        rowTop: row ? row.getBoundingClientRect().top : 0,
+        searchQuery,
+        deptFilter,
+        showTodayOnly,
+      }));
+    } catch (err) { /* ignore storage errors */ }
+
+    navigate(`/marketing/customer-info/${lead.lead_id}`);
+  };
+
   const handleOpenHistory = async (leadId) => {
     setCurrentHistoryLead(leadId);
     setHistoryModalOpen(true);
@@ -409,6 +483,7 @@ export default function FollowUps() {
         )}
 
         {/* --- LIST ITEMS --- */}
+        <Box ref={listRef}>
         {loading ? (
           <Box display="flex" justifyContent="center" py={10}>
             <CircularProgress sx={{ color: '#3b82f6' }} />
@@ -425,9 +500,20 @@ export default function FollowUps() {
             const fDate = formatDate(lead.follow_up_date);
             const fTime = formatTime(lead.follow_up_time);
             const isApproving = approvalLoadingId === lead.lead_id;
+            const isHighlighted = highlightId === lead.lead_id;
 
             return (
-              <Box key={lead.lead_id} sx={cardStyle}>
+              <Box
+                key={lead.lead_id}
+                data-lead-id={lead.lead_id}
+                sx={{
+                  ...cardStyle,
+                  ...(isHighlighted && {
+                    border: '1px solid #3b82f6',
+                    boxShadow: '0 0 0 2px rgba(59,130,246,0.35)'
+                  })
+                }}
+              >
                 {/* Blue Left Border Accent */}
                 <Box sx={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '4px', bgcolor: '#3b82f6', borderTopLeftRadius: '16px', borderBottomLeftRadius: '16px' }} />
 
@@ -500,7 +586,7 @@ export default function FollowUps() {
                   </Button>
                   <Button 
                     size="small" 
-                    onClick={() => navigate(`/marketing/customer-info/${lead.lead_id}`)}
+                    onClick={(e) => goDetail(lead, e)}
                     sx={{ color: '#60a5fa', textTransform: 'none', minWidth: 'auto', p: '6px 10px', '&:hover': { bgcolor: 'rgba(96,165,250,0.1)' } }}
                   >
                     <VisibilityIcon fontSize="small" sx={{ mr: 0.5 }} /> View
@@ -526,6 +612,7 @@ export default function FollowUps() {
             );
           })
         )}
+        </Box>
 
       </Box>
 
